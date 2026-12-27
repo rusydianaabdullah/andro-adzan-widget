@@ -1,4 +1,4 @@
-# Waktu Adzan / Adzan Time
+# Adzan & Calendar Widget
 
 A small offline Android prayer-time app with a home-screen widget.
 
@@ -33,6 +33,14 @@ fully offline, shows no ads, collects nothing, and keeps only the features I nee
 - **Jumuah** — Friday Dhuhr can use its own sound and, optionally, a fixed khutbah time.
 - **Calculation** — Kemenag, MWL, ISNA, Egyptian, Karachi, Umm al-Qura, MUIS or custom angles;
   Shafi'i or Hanafi Asr; per-prayer manual correction in minutes.
+- **Calendar** — a month grid laid out by the Hijri or the Gregorian calendar, with the other
+  one in small print. Your own events live in coloured groups that can be hidden one by one.
+- **Month widget** — today's date and the same grid on the home screen, from 2×2 cells up, with
+  buttons to page months and return to today. It can list the month's events beside the grid or
+  below it, by itself or as chosen in its settings, where Hijri or Gregorian is picked too.
+- **Calendar files** — imports `.ics`, `.csv` and `.json`; exports `.ics`. The 2026–2027
+  Indonesian public holidays and joint leave are bundled, and a link opens the current calendar
+  in the browser, whose download the app can then open. The app itself never goes online.
 - **Languages** — English and Bahasa Indonesia, following the system or set in-app.
 
 ## Building
@@ -68,9 +76,11 @@ produces an unsigned APK.
 |---|---|
 | `prayer/PrayerCalculator.kt` | The solar maths. Pure JVM, unit-tested. |
 | `prayer/Schedule.kt` | Turns a day into concrete instants, applies the Jumuah rules. |
+| `prayer/MonthGrid.kt` | A month in either calendar, for the calendar tab and the month widget. |
+| `data/EventFile.kt` | Reads and writes calendar files. Unit-tested. |
 | `data/Settings.kt` | Every preference, in one synchronous store. |
 | `alarm/` | The chained exact-alarm scheduler, notification and playback service. |
-| `widget/` | The `RemoteViews` widget provider. |
+| `widget/` | The `RemoteViews` widget providers: prayer times and month. |
 | `ui/` | The Compose settings screen. |
 | `build.sh` | Toolchain-detecting build wrapper; see above. |
 

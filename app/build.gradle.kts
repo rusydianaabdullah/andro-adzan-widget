@@ -27,8 +27,8 @@ android {
         applicationId = "id.larus.adzan"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.12"
+        versionCode = 15
+        versionName = "1.14"
     }
 
     signingConfigs {
@@ -97,6 +97,8 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
+    // The unit-test android.jar only stubs org.json; this is the real thing.
+    testImplementation(libs.org.json)
 }
 
 tasks.register<Zip>("createNativeDebugSymbolsZip") {

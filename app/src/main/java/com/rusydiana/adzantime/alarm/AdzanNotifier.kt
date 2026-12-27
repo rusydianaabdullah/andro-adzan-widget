@@ -42,6 +42,10 @@ object AdzanNotifier {
     const val NOTIF_HOLIDAY = 2003
     const val NOTIF_TEST = 2004
 
+    /** Distinct from the other activity intents, which all point at a bare [MainActivity]. */
+    private const val REQ_OPEN_ADZAN = 2
+
+
     /**
      * The first reason a notification would be dropped, checked in the order the system
      * applies them. [NotificationBlock.NONE] means the delivery path is clear.
@@ -184,12 +188,20 @@ object AdzanNotifier {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
+            // Dealing with the notification is dealing with the adzan: opening it or swiping
+            // it away silences the playback. Extras take no part in PendingIntent equality, so
+            // this one needs a request code of its own or it inherits the holiday's intent.
             .setContentIntent(
                 PendingIntent.getActivity(
-                    context, 0, Intent(context, MainActivity::class.java),
+                    context, REQ_OPEN_ADZAN,
+                    Intent(context, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        putExtra(MainActivity.EXTRA_STOP_ADZAN, true)
+                    },
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
             )
+            .setDeleteIntent(AdzanService.stopPendingIntent(context))
         // "Treat as alarm": the full-screen intent is what lets the system light the screen and
         // show the adzan over the keyguard, the way a clock alarm does. Without it the post only
         // lands in the shade and is found whenever the phone is next unlocked.

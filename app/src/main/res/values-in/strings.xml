@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Adzan Widget</string>
+    <string name="app_name">Adzan &amp; Calendar Widget</string>
     <string name="widget_description">Jadwal salat untuk lokasi Anda</string>
 
     <string name="prayer_fajr">Subuh</string>
@@ -84,7 +84,7 @@
     <string name="label_alarm_style_hint">Nyalakan layar dan tampilkan adzan di layar kunci</string>
     <string name="alarm_style_battery_warning">Ponsel ini masih bisa membekukan atau menunda adzan saat tidur lama kecuali penggunaan baterai aplikasi ini disetel ke tanpa batasan.</string>
     <string name="action_fix_battery_settings">Perbaiki setelan baterai</string>
-    <string name="alarm_style_needs_permission">Izinkan notifikasi layar penuh untuk Adzan Time agar fitur ini bekerja.</string>
+    <string name="alarm_style_needs_permission">Izinkan notifikasi layar penuh untuk Adzan &amp; Calendar Widget agar fitur ini bekerja.</string>
     <string name="action_grant_exact_alarm">Izinkan alarm presisi</string>
     <string name="action_fix_this">Perbaiki ini</string>
 
@@ -132,11 +132,8 @@
     <string name="calendar_event_delete">Hapus acara</string>
     <string name="calendar_event_yours">Acara Anda</string>
     <string name="calendar_hint">Tanggal memakai perhitungan Umm al-Qura dan bisa berbeda sehari dengan hasil rukyat setempat.</string>
-    <string name="calendar_show_holidays">Tampilkan hari besar Islam</string>
-    <string name="calendar_notify_holidays">Beri tahu saya malam sebelumnya</string>
+    <string name="calendar_notify_holidays">Beri tahu saya sebelum hari besar Islam</string>
     <string name="calendar_notify_holidays_hint">Hari Hijriah dimulai saat matahari terbenam, jadi pengingat datang sesaat sebelum Magrib pada malam sebelumnya.</string>
-    <string name="calendar_holidays_this_month">Hari besar bulan ini</string>
-    <string name="calendar_no_holidays">Tidak ada hari besar bulan ini.</string>
     <string name="calendar_today_tap_hint">Ketuk untuk menuju bulan ini</string>
     <string name="calendar_detail_hijri">Hijriah</string>
     <string name="calendar_detail_gregorian">Masehi</string>
@@ -200,7 +197,7 @@
     <string name="widget_config_syuruq_hint">Matikan agar lima kolom jadi lebih lebar.</string>
     <string name="widget_config_done">Selesai</string>
     <string name="section_widget">Widget</string>
-    <string name="widget_configure_hint">Ubah latar dan isi widget yang sudah Anda pasang.</string>
+    <string name="widget_configure_hint">Ketuk widget untuk mengubah tampilan dan isinya.</string>
     <string name="action_configure_widget">Atur widget</string>
     <string name="widget_none_placed">Belum ada widget terpasang. Tekan lama layar utama untuk menambah.</string>
 
@@ -264,4 +261,58 @@
     <string name="madhab_hint">Syafi\'i menetapkan Asar saat bayangan sama panjang dengan bendanya; Hanafi menunggu dua kali panjang itu.</string>
     <string name="offsets_hint">Ditambahkan ke tiap waktu hasil hitungan. Biarkan 0 untuk mengikuti metode apa adanya.</string>
     <string name="widget_countdown_format">%1$s \u00B7 %2$s</string>
+
+    <!-- Acara, berkas, dan widget bulanan -->
+    <string name="calendar_event_repeat_hint_masehi">Muncul lagi pada tanggal Masehi yang sama tiap tahun.</string>
+    <string name="widget_name_wide">Jadwal salat, lebar</string>
+    <string name="widget_name_square">Jadwal salat, kotak</string>
+    <string name="action_add_widget">Tambah widget</string>
+    <string name="widget_calendar_name">Kalender bulanan</string>
+    <string name="widget_description_calendar">Kalender sebulan, Hijriah atau Masehi, lengkap dengan acara Anda</string>
+    <string name="calendar_go_to_today">Ke hari ini</string>
+    <string name="widget_config_style">Tata letak</string>
+    <string name="widget_style_auto">Otomatis, mengikuti bentuk widget</string>
+    <string name="widget_style_grid">Kalender saja</string>
+    <string name="widget_style_landscape">Lanskap, acara di samping kalender</string>
+    <string name="widget_style_portrait">Potret, acara di bawah kalender</string>
+    <string name="widget_details_more">+%1$d lainnya</string>
+    <string name="events_on_day">Acara</string>
+    <string name="events_this_month">Acara bulan ini</string>
+    <string name="events_group">Grup</string>
+    <string name="events_groups">Grup acara</string>
+    <string name="events_group_add">Tambah grup</string>
+    <string name="events_group_edit">Ubah grup</string>
+    <string name="events_group_islamic">Hari besar Islam</string>
+    <string name="events_group_islamic_hint">Mengikuti kalender Hijriah tiap tahun</string>
+    <string name="events_none_this_month">Tidak ada acara bulan ini.</string>
+    <string name="events_group_name">Nama grup</string>
+    <string name="events_group_delete">Hapus grup</string>
+    <string name="events_holidays_heading">Hari libur Indonesia</string>
+    <string name="events_holidays_hint">Tambahkan libur nasional dan cuti bersama 2026–2027 yang tersimpan di aplikasi. Untuk perubahan berikutnya, unduh kalender terbaru lewat browser, lalu buka berkasnya dengan aplikasi ini atau pilih lewat Impor berkas.</string>
+    <string name="events_holidays_add">Tambah 2026–2027</string>
+    <string name="events_holidays_download">Unduh terbaru</string>
+    <string name="events_file_heading">Berkas kalender</string>
+    <string name="events_file_hint">Impor menerima kalender .ics, .csv, dan .json. Ekspor menyimpan semua acara Anda sebagai berkas .ics.</string>
+    <string name="events_import">Impor berkas</string>
+    <string name="events_import_confirm">Impor</string>
+    <string name="events_import_unreadable">Tidak ada acara yang bisa dibaca dari berkas ini.</string>
+    <string name="events_import_replaces">Grup ini sudah ada. Acara hasil impor sebelumnya akan diganti; acara yang Anda tambahkan sendiri tetap ada.</string>
+    <string name="events_export">Ekspor</string>
+    <string name="events_exported">Acara berhasil diekspor.</string>
+    <string name="events_export_failed">Berkas tidak bisa disimpan.</string>
+    <plurals name="events_count">
+        <item quantity="other">%1$d acara</item>
+    </plurals>
+    <plurals name="events_imported">
+        <item quantity="other">%1$d acara diimpor</item>
+    </plurals>
+    <plurals name="events_import_found">
+        <item quantity="other">%1$d acara ditemukan.</item>
+    </plurals>
+    <plurals name="events_import_simplified">
+        <item quantity="other">%1$d acara berulang memakai pola yang tidak didukung; hanya tanggal pertamanya yang diimpor.</item>
+    </plurals>
+    <plurals name="events_group_delete_confirm">
+        <item quantity="other">Ketuk lagi untuk menghapus grup beserta %1$d acara</item>
+    </plurals>
 </resources>

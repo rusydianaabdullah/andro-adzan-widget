@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Adzan Widget</string>
+    <string name="app_name">Adzan &amp; Calendar Widget</string>
     <string name="widget_description">Prayer times for your location</string>
 
     <string name="prayer_fajr">Fajr</string>
@@ -84,7 +84,7 @@
     <string name="alarm_style_battery_warning">This phone can still freeze or delay the adzan during long sleep unless battery use for this app is set to unrestricted.</string>
     <string name="action_fix_battery_settings">Fix battery settings</string>
     <string name="label_alarm_style_hint">Wake the screen and show the adzan over the lock screen</string>
-    <string name="alarm_style_needs_permission">Allow full-screen notifications for Adzan Time to use this.</string>
+    <string name="alarm_style_needs_permission">Allow full-screen notifications for Adzan &amp; Calendar Widget to use this.</string>
     <string name="action_grant_exact_alarm">Allow exact alarms</string>
     <string name="action_fix_this">Fix this</string>
 
@@ -132,11 +132,8 @@
     <string name="calendar_event_delete">Delete event</string>
     <string name="calendar_event_yours">Your events</string>
     <string name="calendar_hint">Dates follow the Umm al-Qura calculation and may differ by a day from a local moon sighting.</string>
-    <string name="calendar_show_holidays">Show Islamic holidays</string>
-    <string name="calendar_notify_holidays">Notify me the evening before</string>
+    <string name="calendar_notify_holidays">Notify me before Islamic holidays</string>
     <string name="calendar_notify_holidays_hint">A Hijri day starts at sunset, so the reminder arrives shortly before Maghrib on the eve.</string>
-    <string name="calendar_holidays_this_month">Holidays this month</string>
-    <string name="calendar_no_holidays">No holidays this month.</string>
     <string name="calendar_today_tap_hint">Tap to go to this month</string>
     <string name="calendar_detail_hijri">Hijri</string>
     <string name="calendar_detail_gregorian">Gregorian</string>
@@ -200,7 +197,7 @@
     <string name="widget_config_syuruq_hint">Turn off for five wider columns.</string>
     <string name="widget_config_done">Done</string>
     <string name="section_widget">Widget</string>
-    <string name="widget_configure_hint">Change the background and contents of a widget you have placed.</string>
+    <string name="widget_configure_hint">Tap a widget to change its look and contents.</string>
     <string name="action_configure_widget">Configure widget</string>
     <string name="widget_none_placed">No widget placed yet. Long-press the home screen to add one.</string>
 
@@ -266,4 +263,63 @@
     <!-- The countdown beside the Hijri date. %1$s is the prayer; %2$s is the running
          count the launcher substitutes, which goes negative when an adzan was missed. -->
     <string name="widget_countdown_format">%1$s \u00B7 %2$s</string>
+
+    <!-- Events, files and the month widget -->
+    <string name="calendar_event_repeat_hint_masehi">It comes back on the same Gregorian date each year.</string>
+    <string name="widget_name_wide">Prayer times, wide</string>
+    <string name="widget_name_square">Prayer times, square</string>
+    <string name="action_add_widget">Add a widget</string>
+    <string name="widget_calendar_name">Month calendar</string>
+    <string name="widget_description_calendar">The month at a glance, Hijri or Gregorian, with your events</string>
+    <string name="calendar_go_to_today">Go to today</string>
+    <string name="widget_config_style">Layout</string>
+    <string name="widget_style_auto">Automatic, by the widget\'s shape</string>
+    <string name="widget_style_grid">Calendar only</string>
+    <string name="widget_style_landscape">Landscape, events beside the calendar</string>
+    <string name="widget_style_portrait">Portrait, events below the calendar</string>
+    <string name="widget_details_more">+%1$d more</string>
+    <string name="events_on_day">Events</string>
+    <string name="events_this_month">Events this month</string>
+    <string name="events_group">Group</string>
+    <string name="events_groups">Event groups</string>
+    <string name="events_group_add">Add group</string>
+    <string name="events_group_edit">Edit group</string>
+    <string name="events_group_islamic">Islamic holidays</string>
+    <string name="events_group_islamic_hint">Follows the Hijri calendar every year</string>
+    <string name="events_none_this_month">No events this month.</string>
+    <string name="events_group_name">Group name</string>
+    <string name="events_group_delete">Delete group</string>
+    <string name="events_holidays_heading">Indonesian holidays</string>
+    <string name="events_holidays_hint">Add the 2026–2027 public holidays and joint leave stored in the app. For later changes, download the latest calendar in your browser, then open the file with this app or pick it with Import file.</string>
+    <string name="events_holidays_add">Add 2026–2027</string>
+    <string name="events_holidays_download">Download latest</string>
+    <string name="events_file_heading">Calendar files</string>
+    <string name="events_file_hint">Import takes .ics, .csv and .json calendars. Export saves all your events as an .ics file.</string>
+    <string name="events_import">Import file</string>
+    <string name="events_import_confirm">Import</string>
+    <string name="events_import_unreadable">No events could be read from this file.</string>
+    <string name="events_import_replaces">This group already exists. Events imported into it earlier will be replaced; the ones you added yourself stay.</string>
+    <string name="events_export">Export</string>
+    <string name="events_exported">Events exported.</string>
+    <string name="events_export_failed">The file could not be saved.</string>
+    <plurals name="events_count">
+        <item quantity="one">%1$d event</item>
+        <item quantity="other">%1$d events</item>
+    </plurals>
+    <plurals name="events_imported">
+        <item quantity="one">%1$d event imported</item>
+        <item quantity="other">%1$d events imported</item>
+    </plurals>
+    <plurals name="events_import_found">
+        <item quantity="one">%1$d event found.</item>
+        <item quantity="other">%1$d events found.</item>
+    </plurals>
+    <plurals name="events_import_simplified">
+        <item quantity="one">%1$d repeating event has a pattern this app cannot follow; only its first date is imported.</item>
+        <item quantity="other">%1$d repeating events have patterns this app cannot follow; only their first dates are imported.</item>
+    </plurals>
+    <plurals name="events_group_delete_confirm">
+        <item quantity="one">Tap again to delete the group and its %1$d event</item>
+        <item quantity="other">Tap again to delete the group and its %1$d events</item>
+    </plurals>
 </resources>

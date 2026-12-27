@@ -4,7 +4,9 @@ import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.pm.PackageManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -91,6 +93,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import com.rusydiana.adzantime.R
 import com.rusydiana.adzantime.alarm.AdzanNotifier
@@ -102,13 +106,16 @@ import com.rusydiana.adzantime.data.AdzanSound
 import com.rusydiana.adzantime.data.CustomSound
 import com.rusydiana.adzantime.data.Settings
 import com.rusydiana.adzantime.data.WidgetHealth
+import com.rusydiana.adzantime.data.WidgetSettings
 import com.rusydiana.adzantime.location.LocationFinder
+import com.rusydiana.adzantime.prayer.CalendarSystem
 import com.rusydiana.adzantime.prayer.Madhab
 import com.rusydiana.adzantime.prayer.Method
 import com.rusydiana.adzantime.prayer.Prayer
 import com.rusydiana.adzantime.prayer.Schedule
 import com.rusydiana.adzantime.widget.AdzanSquareWidgetProvider
 import com.rusydiana.adzantime.widget.AdzanWidgetProvider
+import com.rusydiana.adzantime.widget.CalendarWidgetProvider
 import android.icu.util.IslamicCalendar
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -138,10 +145,21 @@ fun AdzanApp(
     onOpenFullScreenIntentSettings: () -> Unit,
     onVisitSupport: () -> Unit,
     onLanguageChanged: (String) -> Unit,
+    calendarRequested: Boolean,
+    onCalendarShown: () -> Unit,
+    incomingFile: Uri?,
+    onFileTaken: () -> Unit,
+    onDownloadHolidays: () -> Unit,
 ) {
     val context = LocalContext.current
     val settings = remember { Settings.get(context) }
     var tab by remember { mutableStateOf(Tab.TIMES) }
+    LaunchedEffect(calendarRequested) {
+        if (calendarRequested) {
+            tab = Tab.CALENDAR
+            onCalendarShown()
+        }
+    }
     // Set by the calendar screen so the date in the app bar can page its grid back to today.
     var calendarGoToToday by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showLocation by remember { mutableStateOf(false) }
@@ -272,6 +290,9 @@ fun AdzanApp(
                 Tab.CALENDAR -> HijriCalendarScreen(
                     settings = settings,
                     onGoToTodayReady = { calendarGoToToday = it },
+                    incomingFile = incomingFile,
+                    onFileTaken = onFileTaken,
+                    onDownloadHolidays = onDownloadHolidays,
                     modifier = screenModifier,
                 )
                 Tab.ABOUT -> AboutScreen(
@@ -442,59 +463,155 @@ private fun PrayerTimesScreen(
     }
 }
 
-/** Re-opens the per-widget style screen for anything the user has already placed. */
+/** The widgets this app offers, under the names the user tells them apart by. */
+private enum class WidgetKind(val labelRes: Int, val provider: Class<*>, val icon: ImageVector) {
+    PRAYERS_WIDE(R.string.widget_name_wide, AdzanWidgetProvider::class.java, Icons.Filled.Notifications),
+    PRAYERS_SQUARE(
+        R.string.widget_name_square, AdzanSquareWidgetProvider::class.java, Icons.Filled.Notifications,
+    ),
+    CALENDAR(R.string.widget_calendar_name, CalendarWidgetProvider::class.java, Icons.Filled.DateRange),
+}
+
+private fun placedWidgets(context: Context): List<Pair<WidgetKind, Int>> {
+    val manager = AppWidgetManager.getInstance(context) ?: return emptyList()
+    val all = WidgetKind.entries.flatMap { kind ->
+        manager.getAppWidgetIds(ComponentName(context, kind.provider)).map { kind to it }
+    }
+    // A launcher also allocates an id while the widget is being dragged or previewed, and
+    // an abandoned one keeps showing up here — it just never gets laid out, so it has no
+    // size in its options. Those are the phantom entries; drop them, but never end up with
+    // an empty list because a real widget has not been measured yet.
+    val placed = all.filter { (_, id) ->
+        manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) > 0
+    }
+    return placed.ifEmpty { all }
+}
+
+/** Every placed widget on a row of its own, opening its style screen, and a way to add more. */
 @Composable
 private fun WidgetCard() {
     val context = LocalContext.current
-    // Both shapes are listed together: the configuration screen is the same for either.
-    val ids = remember {
-        val manager = AppWidgetManager.getInstance(context)
-        val all = listOf(AdzanWidgetProvider::class.java, AdzanSquareWidgetProvider::class.java)
-            .flatMap { manager?.getAppWidgetIds(ComponentName(context, it))?.toList().orEmpty() }
-            .distinct()
-        // A launcher also allocates an id while the widget is being dragged or previewed, and
-        // an abandoned one keeps showing up here — it just never gets laid out, so it has no
-        // size in its options. Those are the phantom entries; drop them, but never end up with
-        // an empty list because a real widget has not been measured yet.
-        val placed = all.filter { id ->
-            val options = manager?.getAppWidgetOptions(id)
-            (options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0) > 0
-        }
-        placed.ifEmpty { all }
+    var widgets by remember { mutableStateOf(placedWidgets(context)) }
+    // Restyling and placing both happen on another screen, so look again on the way back.
+    var visits by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        widgets = placedWidgets(context)
+        visits++
     }
+
     SectionCard(stringResource(R.string.section_widget), Icons.Filled.Home) {
         Text(
-            stringResource(R.string.widget_configure_hint),
+            stringResource(
+                if (widgets.isEmpty()) R.string.widget_none_placed
+                else R.string.widget_configure_hint
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
         )
-        if (ids.isEmpty()) {
-            Text(
-                stringResource(R.string.widget_none_placed),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-            )
-            return@SectionCard
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ids.forEachIndexed { index, id ->
-                OutlinedButton(
-                    onClick = {
+        key(visits) {
+            widgets.groupBy({ it.first }, { it.second }).forEach { (kind, ids) ->
+                ids.forEachIndexed { index, id ->
+                    WidgetRow(
+                        kind = kind,
+                        // Numbered only when the name alone would not tell two apart.
+                        number = if (ids.size > 1) index + 1 else null,
+                        details = widgetDetails(context, kind, id),
+                    ) {
                         context.startActivity(
                             Intent(context, WidgetConfigActivity::class.java)
                                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
-                    },
-                    shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        if (ids.size == 1) stringResource(R.string.action_configure_widget)
-                        else "${stringResource(R.string.action_configure_widget)} ${index + 1}",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                    }
                 }
+            }
+        }
+        AddWidgetButton()
+    }
+}
+
+/** "Dark · Default · Hijri": enough to recognise the widget without opening it. */
+private fun widgetDetails(context: Context, kind: WidgetKind, id: Int): String = listOfNotNull(
+    WidgetSettings.themeOf(context, id).labelRes,
+    WidgetSettings.fontSizeOf(context, id).labelRes,
+    if (kind != WidgetKind.CALENDAR) null
+    else if (WidgetSettings.calendarSystemOf(context, id) == CalendarSystem.HIJRI) {
+        R.string.calendar_detail_hijri
+    } else {
+        R.string.calendar_detail_gregorian
+    },
+).joinToString(" · ") { context.getString(it) }
+
+@Composable
+private fun WidgetRow(kind: WidgetKind, number: Int?, details: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(36.dp)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                kind.icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(
+                stringResource(kind.labelRes) + (number?.let { " $it" } ?: ""),
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                details,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            )
+        }
+        Icon(
+            Icons.Filled.Settings,
+            contentDescription = stringResource(R.string.action_configure_widget),
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+        )
+    }
+}
+
+/** Asks the launcher to place one, which spares the user the long-press and the widget list. */
+@Composable
+private fun AddWidgetButton() {
+    val context = LocalContext.current
+    val manager = remember { AppWidgetManager.getInstance(context) }
+    // Some launchers have no such request; there the hint about long-pressing has to do.
+    if (manager?.isRequestPinAppWidgetSupported != true) return
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(
+            onClick = { isOpen = true },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+        ) { Text(stringResource(R.string.action_add_widget)) }
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            WidgetKind.entries.forEach { kind ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(kind.labelRes)) },
+                    leadingIcon = { Icon(kind.icon, contentDescription = null) },
+                    onClick = {
+                        isOpen = false
+                        manager.requestPinAppWidget(
+                            ComponentName(context, kind.provider), null, null
+                        )
+                    },
+                )
             }
         }
     }
@@ -603,10 +720,15 @@ private fun TodayCard(
         SimpleDateFormat(if (settings.use24Hour) "HH:mm" else "h:mm a", Locale.getDefault())
     }
     // Half-minute ticks: enough for a countdown shown to the minute, cheap enough to ignore.
-    val now by produceState(System.currentTimeMillis()) {
-        while (true) {
-            value = System.currentTimeMillis()
-            delay(30_000L)
+    // Stopped below RESUMED — composition outlives the screen, so an ungated ticker went on
+    // recomposing the Times tab every half minute for a user who had put the phone away.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val now by produceState(System.currentTimeMillis(), lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                value = System.currentTimeMillis()
+                delay(30_000L)
+            }
         }
     }
     val (current, next) = remember(now) { Schedule.currentAndNext(context, now) }

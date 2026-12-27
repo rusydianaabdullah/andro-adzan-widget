@@ -166,7 +166,10 @@ object AdzanScheduler {
             Intent(context, AlarmReceiver::class.java).apply { action = ACTION_REFRESH },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        setExact(alarmManager, target, pending)
+        // Inexact, and RTC rather than RTC_WAKEUP: nobody reads a widget on a dark screen, so
+        // waking the device on the dot for one bought a battery wake-up per prayer and changed
+        // nothing the user could see. The adzan keeps its own exact alarm.
+        alarmManager.set(AlarmManager.RTC, target, pending)
     }
 
     /**

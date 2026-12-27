@@ -18,6 +18,8 @@ object HijriDate {
         R.string.hijri_month_10, R.string.hijri_month_11, R.string.hijri_month_12,
     )
 
+    fun monthNameRes(month: Int): Int = MONTH_NAMES[month.coerceIn(0, 11)]
+
     /** "12 Rabiul Awal 1447 H". */
     fun today(context: Context, atMillis: Long = System.currentTimeMillis()): String {
         val hijri = IslamicCalendar().apply {

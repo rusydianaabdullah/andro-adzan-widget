@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn smaller than the view, whose whole area takes the touch. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#6604231A">
+    <item
+        android:bottom="5dp"
+        android:left="2dp"
+        android:right="2dp"
+        android:top="5dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#10B981" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+</ripple>

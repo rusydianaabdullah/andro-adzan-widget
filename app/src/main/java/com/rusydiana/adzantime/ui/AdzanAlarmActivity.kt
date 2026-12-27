@@ -1,5 +1,6 @@
 package com.rusydiana.adzantime.ui
 
+import android.app.NotificationManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -22,9 +23,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import com.rusydiana.adzantime.R
+import com.rusydiana.adzantime.alarm.AdzanNotifier
 import com.rusydiana.adzantime.alarm.AdzanService
 import com.rusydiana.adzantime.prayer.Prayer
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The alarm-clock face: what the full-screen intent opens when "treat as alarm" is on. It shows
@@ -52,11 +58,39 @@ class AdzanAlarmActivity : AppCompatActivity() {
         }
 
         setContent { AdzanTheme { AlarmFace(title, body, onDismiss = ::dismiss) } }
+        closeWhenTheAdzanEnds()
+    }
+
+    /**
+     * FLAG_KEEP_SCREEN_ON is what makes this behave like an alarm, and it was also the app's
+     * worst battery cost: the face stayed lit until somebody pressed Stop, so an adzan nobody
+     * was there for held the display awake for hours. Close it with the adzan instead — and
+     * give up on a face whose sound never arrives, which is what a SILENT prayer looks like.
+     */
+    private fun closeWhenTheAdzanEnds() {
+        lifecycleScope.launch {
+            val started = withTimeoutOrNull(PLAYBACK_GRACE_MS) {
+                AdzanService.playing.first { it }
+            } != null
+            if (started) withTimeoutOrNull(MAX_FACE_MS) { AdzanService.playing.first { !it } }
+            dismiss()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Nothing the user has already left has any business holding the display awake.
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     /** Dismissing is the user's answer to the alarm: silence the adzan and get out of the way. */
     private fun dismiss() {
         AdzanService.stop(this)
+        // The alert in the shade was this face's other half; answering one answers both.
+        runCatching {
+            getSystemService(NotificationManager::class.java)
+                .cancel(AdzanNotifier.NOTIF_ADZAN)
+        }
         finish()
     }
 
@@ -77,6 +111,12 @@ class AdzanAlarmActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_PRAYER = "prayer"
         const val EXTRA_JUMUAH = "jumuah"
+
+        /** How long the face waits for playback to start before deciding there is none. */
+        private const val PLAYBACK_GRACE_MS = 20_000L
+
+        /** A backstop for a player that never reports finishing; no adzan runs this long. */
+        private const val MAX_FACE_MS = 10 * 60_000L
     }
 }
 

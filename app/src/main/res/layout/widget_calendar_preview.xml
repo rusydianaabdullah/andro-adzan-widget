@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for the widget picker: the real grid is filled in at run time, so it previews empty. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:padding="8dp"
+    tools:ignore="HardcodedText">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/header_day"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="6dp"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="17"
+            android:textColor="#34D399"
+            android:textSize="32dp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/calendar_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Ramadan 1448 H"
+                android:textColor="#FFFFFF"
+                android:textSize="16dp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/calendar_subtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="24 Feb 2027"
+                android:textColor="#B9C4D0"
+                android:textSize="11dp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/calendar_previous"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="@string/calendar_previous"
+            android:background="@drawable/widget_button"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="\u2039"
+            android:textColor="#FFFFFF"
+            android:textSize="24dp" />
+
+        <TextView
+            android:id="@+id/calendar_next"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="@string/calendar_next"
+            android:background="@drawable/widget_button"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="\u203A"
+            android:textColor="#FFFFFF"
+            android:textSize="24dp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="1" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="2" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="3" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="4" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="5" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="6" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="7" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="8" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="9" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="10" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="11" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="12" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="13" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="14" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="15" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="16" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:background="@drawable/pill_active"
+            android:text="17" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="18" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="19" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="20" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="21" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="22" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="23" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="24" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="25" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="26" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="27" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="28" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="29" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="30" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="" />
+
+        <TextView
+            style="@style/WidgetCalendarPreviewDay"
+            android:text="" />
+    </LinearLayout>
+</LinearLayout>

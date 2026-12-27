@@ -11,10 +11,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.core.os.LocaleListCompat
 import com.rusydiana.adzantime.alarm.AdzanNotifier
 import com.rusydiana.adzantime.alarm.AdzanScheduler
+import com.rusydiana.adzantime.alarm.AdzanService
 import com.rusydiana.adzantime.data.Settings
 import com.rusydiana.adzantime.widget.AdzanWidgetProvider
 
@@ -32,11 +37,22 @@ class MainActivity : AppCompatActivity() {
 
     private var onLocationPermissionGranted: (() -> Unit)? = null
 
+    /** Set by the month widget and by an incoming file; the app shows the calendar and clears it. */
+    private var calendarRequested by mutableStateOf(false)
+
+    /** A calendar file another app handed over, waiting for the calendar tab to read it. */
+    private var incomingFile by mutableStateOf<Uri?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyLanguage(Settings.get(this).language)
         AdzanNotifier.ensureChannels(this)
         requestNotificationPermissionIfNeeded()
+        silenceAdzanIfAsked(intent)
+        // A rotation, or a return from the recents list, replays an intent already dealt with.
+        val isReplay = savedInstanceState != null ||
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!isReplay) openCalendarIfAsked(intent)
 
         setContent {
             AdzanTheme {
@@ -57,9 +73,46 @@ class MainActivity : AppCompatActivity() {
                     onOpenFullScreenIntentSettings = ::openFullScreenIntentSettings,
                     onVisitSupport = ::openSupportSite,
                     onLanguageChanged = ::applyLanguage,
+                    calendarRequested = calendarRequested,
+                    onCalendarShown = { calendarRequested = false },
+                    incomingFile = incomingFile,
+                    onFileTaken = { incomingFile = null },
+                    onDownloadHolidays = ::openHolidayDownload,
                 )
             }
         }
+    }
+
+    /**
+     * The activity is `singleTop`, so a tap on the adzan notification while the app is already
+     * open arrives here rather than through [onCreate].
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        silenceAdzanIfAsked(intent)
+        openCalendarIfAsked(intent)
+    }
+
+    private fun openCalendarIfAsked(intent: Intent) {
+        val file = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND ->
+                IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            ACTION_OPEN_CALENDAR -> null
+            else -> return
+        }
+        // Only content: a file: path would be opened with this app's own access rights.
+        incomingFile = file?.takeIf { it.scheme == "content" }
+        calendarRequested = true
+    }
+
+    /** Opening the adzan notification is answering it; the adzan stops with the tap. */
+    private fun silenceAdzanIfAsked(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_STOP_ADZAN, false) != true) return
+        AdzanService.stop(this)
+        // Otherwise a later rotation or restore replays the stop against the next adzan.
+        intent.removeExtra(EXTRA_STOP_ADZAN)
     }
 
     override fun onStop() {
@@ -151,10 +204,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Opens in the user's browser, outside the app — this is the only link we ship. */
+    /** Opens in the user's browser, outside the app, like [openHolidayDownload]. */
     private fun openSupportSite() {
         runCatching {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORT_URL)))
+        }
+    }
+
+    /**
+     * The browser does the downloading and hands the file back through the manifest's VIEW
+     * filter, which is what lets the holidays stay current without the INTERNET permission.
+     */
+    private fun openHolidayDownload() {
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(HOLIDAYS_URL)))
         }
     }
 
@@ -167,8 +230,18 @@ class MainActivity : AppCompatActivity() {
         AppCompatDelegate.setApplicationLocales(locales)
     }
 
-    private companion object {
+    companion object {
+        /** Set by the adzan notification's content intent — see [AdzanNotifier.notifyPrayer]. */
+        const val EXTRA_STOP_ADZAN = "stop_adzan"
+
+        /** Opens the calendar tab; the month widget's tap. */
+        const val ACTION_OPEN_CALENDAR = "com.rusydiana.adzantime.OPEN_CALENDAR"
+
+        // Google's public calendar of official Indonesian holidays, as an .ics download.
+        private const val HOLIDAYS_URL = "https://calendar.google.com/calendar/ical/" +
+            "id.indonesian.official%23holiday%40group.v.calendar.google.com/public/basic.ics"
+
         // The tag tells us the visitor came from the Play Store build of the app.
-        const val SUPPORT_URL = "https://larus.id/inquiry?fr=google-playstore"
+        private const val SUPPORT_URL = "https://larus.id/inquiry?fr=google-playstore"
     }
 }

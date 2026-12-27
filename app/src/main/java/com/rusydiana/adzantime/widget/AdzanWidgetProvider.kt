@@ -87,7 +87,7 @@ open class AdzanWidgetProvider : AppWidgetProvider() {
         private const val ALERT_ON_DARK = 0xFFFF7A7A.toInt()
         private const val ALERT_ON_LIGHT = 0xFFC62828.toInt()
 
-        /** Push a fresh render to every placed instance of either widget. */
+        /** Push a fresh render to every placed instance of every widget. */
         fun refreshAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context) ?: return
             // Stamped before the render so every instance in this pass shares one heartbeat.
@@ -96,6 +96,7 @@ open class AdzanWidgetProvider : AppWidgetProvider() {
                 .forEach { manager.updateAppWidget(it, buildViews(context, manager, it)) }
             manager.getAppWidgetIds(ComponentName(context, AdzanSquareWidgetProvider::class.java))
                 .forEach { manager.updateAppWidget(it, buildSquareViews(context, manager, it)) }
+            CalendarWidgetProvider.refreshAll(context)
         }
 
         /**

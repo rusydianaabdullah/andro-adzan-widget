@@ -1,6 +1,6 @@
 package com.rusydiana.adzantime.ui
 
-import android.icu.util.IslamicCalendar
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,82 +65,68 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rusydiana.adzantime.R
-import com.rusydiana.adzantime.alarm.AdzanScheduler
 import com.rusydiana.adzantime.data.CalendarEvent
 import com.rusydiana.adzantime.data.CalendarEvents
+import com.rusydiana.adzantime.data.EventGroup
 import com.rusydiana.adzantime.data.Settings
+import com.rusydiana.adzantime.prayer.CalendarDay
+import com.rusydiana.adzantime.prayer.CalendarSystem
+import com.rusydiana.adzantime.prayer.HijriDate
 import com.rusydiana.adzantime.prayer.HijriHolidays
+import com.rusydiana.adzantime.prayer.MonthGrid
+import com.rusydiana.adzantime.prayer.MonthRef
+import com.rusydiana.adzantime.widget.AdzanWidgetProvider
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import kotlinx.coroutines.launch
 import java.util.Locale
-
-/** One square in the grid: the Hijri day, the Gregorian day under it, and any holiday. */
-private data class DayCell(
-    val hijriDay: Int,
-    val gregorianDay: Int,
-    val gregorianMonthLabel: String?,
-    /** The same day spelled out, for the holiday list under the grid. */
-    val gregorianFull: String,
-    /** Weekday and all, for the detail dialog. */
-    val gregorianLong: String,
-    val holidayRes: Int?,
-)
-
-private data class HijriMonth(
-    val year: Int,
-    val month: Int,
-    /** Leading nulls pad the first row so day 1 lands on its weekday. */
-    val cells: List<DayCell?>,
-    val gregorianRange: String,
-) {
-    /** Deduplicated so the three days of Tashriq read as one entry. */
-    val holidays: List<DayCell>
-        get() = cells.filterNotNull().filter { it.holidayRes != null }
-            .distinctBy { it.holidayRes }
-}
 
 @Composable
 fun HijriCalendarScreen(
     settings: Settings,
     onGoToTodayReady: (() -> Unit) -> Unit = {},
+    incomingFile: Uri? = null,
+    onFileTaken: () -> Unit = {},
+    onDownloadHolidays: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val today = remember { IslamicCalendar().apply { umalqura() } }
-    val todayYear = remember { today.get(Calendar.YEAR) }
-    val todayMonth = remember { today.get(Calendar.MONTH) }
-    val todayDay = remember { today.get(Calendar.DAY_OF_MONTH) }
-
-    // The shown month is absolute, not an offset from today: ICU's add(MONTH, n) on a calendar
-    // whose calculationType was changed after construction walks off, and the grid would stick
-    // on Muharram once the step crossed a year boundary.
-    var shownYear by remember { mutableIntStateOf(todayYear) }
-    var shownMonth by remember { mutableIntStateOf(todayMonth) }
+    val today = remember { MonthGrid.today() }
+    // The shown month is absolute, not an offset from today; it also says which calendar the
+    // grid is laid out in.
+    var shownRef by remember { mutableStateOf(today.monthRef(settings.calendarSystem)) }
     var pickerOpen by remember { mutableStateOf(false) }
-    var showHolidays by remember { mutableStateOf(settings.showHijriHolidays) }
-    var notifyHolidays by remember { mutableStateOf(settings.notifyHijriHolidays) }
     val context = LocalContext.current
-    val shown = remember(shownYear, shownMonth) { buildMonth(shownYear, shownMonth) }
+    val shown = remember(shownRef) { MonthGrid.build(shownRef) }
+    val system = shownRef.system
 
-    // Hijri months are twelve to the year, so paging is plain arithmetic on that count.
     fun step(delta: Int) {
-        val total = (shownYear * 12 + shownMonth + delta)
-            .coerceIn(MIN_HIJRI_YEAR * 12, MAX_HIJRI_YEAR * 12 + 11)
-        shownYear = total / 12
-        shownMonth = total % 12
+        shownRef = shownRef.step(delta)
     }
     // The tapped square, shown as a detail dialog until dismissed.
-    var selected by remember { mutableStateOf<DayCell?>(null) }
+    var selected by remember { mutableStateOf<CalendarDay?>(null) }
     // The store is not reactive, so the list is held here and re-read after every edit.
     var events by remember { mutableStateOf(CalendarEvents.all(context)) }
+    var groups by remember { mutableStateOf(CalendarEvents.groups(context)) }
+    val visibleGroups = groups.filter { it.visible }
+    fun reloadEvents() {
+        events = CalendarEvents.all(context)
+        groups = CalendarEvents.groups(context)
+        AdzanWidgetProvider.refreshAll(context)
+    }
+    fun eventsOn(day: CalendarDay): List<DayEntry> = visibleGroups.flatMap { group ->
+        if (group.isIslamic) {
+            listOfNotNull(day.holidayRes()?.let { DayEntry(group, context.getString(it), null) })
+        } else {
+            events.filter { it.groupId == group.id && it.falls(day) }
+                .map { DayEntry(group, it.title, it) }
+        }
+    }
     // Null means the editor is closed; an event with a blank title means a new one.
     var editing by remember { mutableStateOf<CalendarEvent?>(null) }
     // The app bar's date owns the jump back to this month.
     LaunchedEffect(Unit) {
         onGoToTodayReady {
-            shownYear = todayYear
-            shownMonth = todayMonth
+            shownRef = today.monthRef(shownRef.system)
             pickerOpen = false
         }
     }
@@ -154,6 +140,12 @@ fun HijriCalendarScreen(
     ) {
         OutlinedSurface {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CalendarSystemTabs(system) {
+                    shownRef = shownRef.inSystem(it, today)
+                    settings.calendarSystem = it
+                    // A month widget nobody has switched yet follows this choice.
+                    AdzanWidgetProvider.refreshAll(context)
+                }
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -171,12 +163,12 @@ fun HijriCalendarScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            "${stringResource(hijriMonthNameRes(shown.month))} ${shown.year} H",
+                            MonthGrid.title(context, shownRef),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            shown.gregorianRange,
+                            MonthGrid.otherRange(context, shown),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         )
@@ -214,7 +206,7 @@ fun HijriCalendarScreen(
                             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
                             .padding(vertical = 6.dp)
                     ) {
-                        weekdayInitials().forEachIndexed { index, initial ->
+                        MonthGrid.weekdayInitials().forEachIndexed { index, initial ->
                             Text(
                                 initial,
                                 modifier = Modifier.weight(1f),
@@ -228,22 +220,19 @@ fun HijriCalendarScreen(
                         }
                     }
 
-                    shown.cells.chunked(7).forEach { week ->
+                    shown.weeks.forEach { week ->
                         Row(Modifier.fillMaxWidth()) {
-                            week.forEach { cell ->
+                            week.forEach { day ->
                                 DayCell(
-                                    cell = cell,
-                                    isToday = cell?.hijriDay == todayDay &&
-                                        shown.month == todayMonth && shown.year == todayYear,
-                                    hasEvent = cell != null && events.any {
-                                        it.falls(shown.year, shown.month, cell.hijriDay)
-                                    },
-                                    markHoliday = showHolidays,
-                                    onClick = { selected = cell },
+                                    day = day,
+                                    system = system,
+                                    isToday = day?.isSameDay(today) == true,
+                                    eventColors = day?.let(::eventsOn).orEmpty()
+                                        .map { it.group.color }.distinct(),
+                                    onClick = { selected = day },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
-                            repeat(7 - week.size) { Box(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -260,133 +249,93 @@ fun HijriCalendarScreen(
 
         OutlinedSurface {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.calendar_show_holidays), Modifier.weight(1f))
-                    Switch(
-                        checked = showHolidays,
-                        onCheckedChange = {
-                            showHolidays = it
-                            settings.showHijriHolidays = it
-                        },
-                    )
-                }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.calendar_notify_holidays))
-                        Text(
-                            stringResource(R.string.calendar_notify_holidays_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                        )
-                    }
-                    Switch(
-                        checked = notifyHolidays,
-                        onCheckedChange = {
-                            notifyHolidays = it
-                            settings.notifyHijriHolidays = it
-                            // Arms or cancels the eve-of-holiday alarm right away.
-                            AdzanScheduler.rescheduleAll(context)
-                        },
-                    )
-                }
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                Text(
+                    stringResource(R.string.events_this_month),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
                 )
-                if (showHolidays) {
+                // Holidays are deduplicated so the three days of Tashriq read as one entry;
+                // the user's own events are listed on every day they fall.
+                val entries = shown.days.flatMap { day -> eventsOn(day).map { day to it } }
+                    .distinctBy { (day, entry) -> entry.title to day.takeIf { entry.event != null } }
+                if (entries.isEmpty()) {
                     Text(
-                        stringResource(R.string.calendar_holidays_this_month),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
+                        stringResource(R.string.events_none_this_month),
+                        style = MaterialTheme.typography.bodySmall,
                     )
-                    val holidays = shown.holidays
-                    if (holidays.isEmpty()) {
-                        Text(
-                            stringResource(R.string.calendar_no_holidays),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    holidays.forEach { cell ->
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(stringResource(cell.holidayRes!!))
-                                Text(
-                                    "${cell.hijriDay} ${stringResource(hijriMonthNameRes(shown.month))}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                            Text(
-                                cell.gregorianFull,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
+                }
+                entries.forEach { (day, entry) ->
+                    MonthEntryRow(entry.title, day, system, Color(entry.group.color))
                 }
             }
         }
+
+        EventGroupsCard(
+            settings = settings,
+            groups = groups,
+            events = events,
+            incomingFile = incomingFile,
+            onFileTaken = onFileTaken,
+            onDownloadHolidays = onDownloadHolidays,
+            onChanged = ::reloadEvents,
+        )
 
         Text(stringResource(R.string.calendar_hint), style = MaterialTheme.typography.bodySmall)
     }
 
     if (pickerOpen) {
         MonthYearPickerDialog(
-            year = shownYear,
-            month = shownMonth,
-            onPick = { year, month ->
-                shownYear = year.coerceIn(MIN_HIJRI_YEAR, MAX_HIJRI_YEAR)
-                shownMonth = month
+            shown = shownRef,
+            onPick = {
+                // Picking by the other calendar jumps there; the grid stays as it is laid out.
+                shownRef = it.inSystem(system, today).step(0)
                 pickerOpen = false
             },
             onDismiss = { pickerOpen = false },
         )
     }
 
-    selected?.let { cell ->
+    selected?.let { day ->
         DayDetailDialog(
-            cell = cell,
-            hijriMonth = shown.month,
-            hijriYear = shown.year,
-            events = events.filter { it.falls(shown.year, shown.month, cell.hijriDay) },
+            day = day,
+            system = system,
+            events = eventsOn(day).mapNotNull { entry -> entry.event?.let { entry.group to it } },
             onAddEvent = {
                 editing = CalendarEvent(
-                    id = System.currentTimeMillis(),
+                    id = CalendarEvents.nextId(context),
                     title = "",
-                    year = shown.year,
-                    month = shown.month,
-                    day = cell.hijriDay,
+                    year = day.year(system),
+                    month = day.month(system),
+                    day = day.day(system),
                     repeatsYearly = false,
+                    system = system,
                 )
             },
             onEditEvent = { editing = it },
             onDeleteEvent = {
                 CalendarEvents.delete(context, it.id)
-                events = CalendarEvents.all(context)
+                reloadEvents()
             },
             onDismiss = { selected = null },
         )
     }
 
-    editing?.let { event ->
+    // The editor is only ever opened from the day dialog, so the day is still at hand.
+    val editedOn = selected
+    val edited = editing
+    if (edited != null && editedOn != null) {
         EventEditorDialog(
-            event = event,
-            dateLabel = "${event.day} ${stringResource(hijriMonthNameRes(event.month))} " +
-                "${event.year} H",
+            event = edited,
+            day = editedOn,
+            groups = groups.filterNot { it.isIslamic },
             onSave = {
                 CalendarEvents.save(context, it)
-                events = CalendarEvents.all(context)
+                // Saving into a hidden group would look like the event was lost.
+                groups.firstOrNull { group -> group.id == it.groupId && !group.visible }
+                    ?.let { group ->
+                        CalendarEvents.saveGroup(context, group.copy(visible = true))
+                    }
+                reloadEvents()
                 editing = null
             },
             onDismiss = { editing = null },
@@ -394,13 +343,51 @@ fun HijriCalendarScreen(
     }
 }
 
+/** Something marked on a day; [event] is null for the holidays the app works out itself. */
+private data class DayEntry(val group: EventGroup, val title: String, val event: CalendarEvent?)
+
+/** The Islamic holiday on this day, if there is one. */
+private fun CalendarDay.holidayRes(): Int? = HijriHolidays.of(hijriMonth, hijriDay)?.labelRes
+
+@Composable
+private fun hijriText(day: CalendarDay): String =
+    "${day.hijriDay} ${stringResource(hijriMonthNameRes(day.hijriMonth))} ${day.hijriYear} H"
+
+private fun masehiText(day: CalendarDay, pattern: String = "d MMM yyyy"): String =
+    SimpleDateFormat(pattern, Locale.getDefault()).format(Date(day.millis))
+
+/** One line of the month's list: the date of the shown calendar small, the other one bold. */
+@Composable
+private fun MonthEntryRow(title: String, day: CalendarDay, system: CalendarSystem, color: Color) {
+    val isHijri = system == CalendarSystem.HIJRI
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).background(color, CircleShape))
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text(title)
+            Text(
+                if (isHijri) hijriText(day) else masehiText(day, "EEEE, d MMMM"),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Text(
+            if (isHijri) masehiText(day) else hijriText(day),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
 /** The tapped date spelled out: Hijri, Gregorian, and the holiday if there is one. */
 @Composable
 private fun DayDetailDialog(
-    cell: DayCell,
-    hijriMonth: Int,
-    hijriYear: Int,
-    events: List<CalendarEvent>,
+    day: CalendarDay,
+    system: CalendarSystem,
+    events: List<Pair<EventGroup, CalendarEvent>>,
     onAddEvent: () -> Unit,
     onEditEvent: (CalendarEvent) -> Unit,
     onDeleteEvent: (CalendarEvent) -> Unit,
@@ -430,36 +417,40 @@ private fun DayDetailDialog(
         },
         title = {
             Text(
-                "${cell.hijriDay} ${stringResource(hijriMonthNameRes(hijriMonth))} $hijriYear H",
+                if (system == CalendarSystem.HIJRI) hijriText(day)
+                else masehiText(day, "d MMMM yyyy"),
                 fontWeight = FontWeight.Bold,
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 DetailRow(
                     label = stringResource(R.string.calendar_detail_hijri),
-                    value = "${cell.hijriDay} ${stringResource(hijriMonthNameRes(hijriMonth))} $hijriYear H",
+                    value = hijriText(day),
                 )
                 DetailRow(
                     label = stringResource(R.string.calendar_detail_gregorian),
-                    value = cell.gregorianLong,
+                    value = masehiText(day, "EEEE, d MMMM yyyy"),
                 )
                 DetailRow(
                     label = stringResource(R.string.calendar_detail_event),
-                    value = cell.holidayRes?.let { stringResource(it) }
+                    value = day.holidayRes()?.let { stringResource(it) }
                         ?: stringResource(R.string.calendar_detail_no_event),
-                    highlight = cell.holidayRes != null,
+                    highlight = day.holidayRes() != null,
                 )
                 if (events.isNotEmpty()) {
                     HorizontalDivider(
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                     )
                     Text(
-                        stringResource(R.string.calendar_event_yours),
+                        stringResource(R.string.events_on_day),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     )
-                    events.forEach { event ->
+                    events.forEach { (group, event) ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -471,7 +462,7 @@ private fun DayDetailDialog(
                             Box(
                                 Modifier
                                     .size(8.dp)
-                                    .background(EventColor, CircleShape)
+                                    .background(Color(group.color), CircleShape)
                             )
                             Column(
                                 Modifier
@@ -479,14 +470,14 @@ private fun DayDetailDialog(
                                     .padding(start = 10.dp, top = 8.dp, bottom = 8.dp)
                             ) {
                                 Text(event.title, style = MaterialTheme.typography.bodyMedium)
-                                if (event.repeatsYearly) {
-                                    Text(
-                                        stringResource(R.string.calendar_event_repeats),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                            .copy(alpha = 0.6f),
-                                    )
-                                }
+                                val repeat = stringResource(R.string.calendar_event_repeats)
+                                Text(
+                                    group.label(LocalContext.current) +
+                                        if (event.repeatsYearly) " · $repeat" else "",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                        .copy(alpha = 0.6f),
+                                )
                             }
                             IconButton(onClick = { onDeleteEvent(event) }) {
                                 Icon(
@@ -509,18 +500,34 @@ private fun DayDetailDialog(
 @Composable
 private fun EventEditorDialog(
     event: CalendarEvent,
-    dateLabel: String,
+    day: CalendarDay,
+    groups: List<EventGroup>,
     onSave: (CalendarEvent) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var title by remember(event.id) { mutableStateOf(event.title) }
     var repeats by remember(event.id) { mutableStateOf(event.repeatsYearly) }
+    var system by remember(event.id) { mutableStateOf(event.system) }
+    var groupId by remember(event.id) { mutableStateOf(event.groupId) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
-                onClick = { onSave(event.copy(title = title.trim(), repeatsYearly = repeats)) },
+                onClick = {
+                    // Only a change of calendar moves the date: re-reading it from the tapped
+                    // day would drag a repeating event's first year along with it.
+                    val dated = if (system == event.system) event else event.movedTo(day, system)
+                    onSave(
+                        dated.copy(
+                            title = title.trim(),
+                            repeatsYearly = repeats,
+                            groupId = groupId,
+                            // Touched by hand, so the next import must leave it alone.
+                            imported = false,
+                        )
+                    )
+                },
                 enabled = title.isNotBlank(),
             ) { Text(stringResource(R.string.calendar_event_save)) }
         },
@@ -539,9 +546,12 @@ private fun EventEditorDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Text(
-                    dateLabel,
+                    "${hijriText(day)} · ${masehiText(day)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                 )
@@ -560,12 +570,27 @@ private fun EventEditorDialog(
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.calendar_event_repeat))
                         Text(
-                            stringResource(R.string.calendar_event_repeat_hint),
+                            stringResource(
+                                if (system == CalendarSystem.HIJRI) {
+                                    R.string.calendar_event_repeat_hint
+                                } else {
+                                    R.string.calendar_event_repeat_hint_masehi
+                                }
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                         )
                     }
                     Switch(checked = repeats, onCheckedChange = { repeats = it })
+                }
+                // Which calendar the date belongs to only shows once the event comes back.
+                if (repeats) CalendarSystemTabs(system) { system = it }
+                if (groups.size > 1) {
+                    Text(
+                        stringResource(R.string.events_group),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    GroupPicker(groups, groupId) { groupId = it }
                 }
             }
         },
@@ -592,7 +617,7 @@ private fun DetailRow(label: String, value: String, highlight: Boolean = false) 
 
 /** A card with a hairline edge: in the light scheme `surface` alone is invisible. */
 @Composable
-private fun OutlinedSurface(content: @Composable () -> Unit) {
+internal fun OutlinedSurface(content: @Composable () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -624,10 +649,10 @@ private const val SWIPE_THRESHOLD_PX = 120f
 
 @Composable
 private fun DayCell(
-    cell: DayCell?,
+    day: CalendarDay?,
+    system: CalendarSystem,
     isToday: Boolean,
-    hasEvent: Boolean,
-    markHoliday: Boolean,
+    eventColors: List<Int>,
     onClick: () -> Unit,
     modifier: Modifier,
 ) {
@@ -635,11 +660,11 @@ private fun DayCell(
         modifier = modifier
             .aspectRatio(0.92f)
             .padding(2.dp)
-            .then(if (cell == null) Modifier else Modifier.clip(CircleShape).clickable(onClick = onClick)),
+            .then(if (day == null) Modifier else Modifier.clip(CircleShape).clickable(onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
-        if (cell == null) return@Box
-        val isHoliday = markHoliday && cell.holidayRes != null
+        if (day == null) return@Box
+        val hasEvent = eventColors.isNotEmpty()
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -650,9 +675,8 @@ private fun DayCell(
                 .then(
                     when {
                         isToday -> Modifier
-                        isHoliday -> Modifier
-                            .border(1.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                        hasEvent -> Modifier.border(1.dp, EventColor, CircleShape)
+                        hasEvent -> Modifier
+                            .border(1.dp, Color(eventColors.first()), CircleShape)
                         else -> Modifier
                     }
                 ),
@@ -660,47 +684,47 @@ private fun DayCell(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                cell.hijriDay.toString(),
+                day.day(system).toString(),
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isToday || isHoliday || hasEvent) FontWeight.Bold
-                else FontWeight.Normal,
+                fontWeight = if (isToday || hasEvent) FontWeight.Bold else FontWeight.Normal,
                 color = if (isToday) MaterialTheme.colorScheme.onPrimary
                 else MaterialTheme.colorScheme.onSurface,
             )
-            // The Gregorian day the user actually lives by, kept deliberately quiet.
+            // The other calendar's day, kept deliberately quiet. Its month is named only where
+            // it changes, so the grid stays readable.
+            val otherDay = day.day(system.other)
             Text(
-                cell.gregorianMonthLabel?.let { "${cell.gregorianDay} $it" }
-                    ?: cell.gregorianDay.toString(),
+                if (otherDay == 1 || day.day(system) == 1) "$otherDay ${otherMonthLabel(day, system)}"
+                else otherDay.toString(),
+                maxLines = 1,
                 fontSize = 9.sp,
                 lineHeight = 10.sp,
                 color = if (isToday) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
                 else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
             )
-            // A holiday and an own event can land on the same square, so both dots show.
-            if (isHoliday || hasEvent) {
+            // Several groups can land on the same square, so each one gets its dot.
+            if (hasEvent) {
                 Row(
                     Modifier.padding(top = 1.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    if (isHoliday) {
-                        Box(
-                            Modifier
-                                .size(4.dp)
-                                .background(
-                                    if (isToday) MaterialTheme.colorScheme.onPrimary
-                                    else MaterialTheme.colorScheme.primary,
-                                    CircleShape,
-                                )
-                        )
-                    }
-                    if (hasEvent) {
-                        Box(Modifier.size(4.dp).background(EventColor, CircleShape))
+                    eventColors.take(3).forEach {
+                        // The emerald would vanish into today's own emerald.
+                        val isLost = isToday && it == EventGroup.ISLAMIC.color
+                        val dot = if (isLost) MaterialTheme.colorScheme.onPrimary else Color(it)
+                        Box(Modifier.size(4.dp).background(dot, CircleShape))
                     }
                 }
             }
         }
     }
 }
+
+/** Three letters are all a grid square has room for. */
+@Composable
+private fun otherMonthLabel(day: CalendarDay, system: CalendarSystem): String =
+    if (system == CalendarSystem.HIJRI) masehiText(day, "MMM")
+    else stringResource(hijriMonthNameRes(day.hijriMonth)).take(3)
 
 /**
  * The jump-to popup behind the title. Two spinning wheels rather than a grid, because the span
@@ -709,36 +733,35 @@ private fun DayCell(
  */
 @Composable
 private fun MonthYearPickerDialog(
-    year: Int,
-    month: Int,
-    onPick: (Int, Int) -> Unit,
+    shown: MonthRef,
+    onPick: (MonthRef) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var masehi by remember { mutableStateOf(false) }
+    var masehi by remember { mutableStateOf(shown.system == CalendarSystem.MASEHI) }
 
-    var hijriYear by remember { mutableIntStateOf(year) }
-    var hijriMonth by remember { mutableIntStateOf(month) }
-    // Seeded from the middle of the shown Hijri month, so flipping mode lands where the user is.
-    val seed = remember(year, month) { gregorianOf(year, month) }
-    var gregorianYear by remember { mutableIntStateOf(seed.first) }
-    var gregorianMonth by remember { mutableIntStateOf(seed.second) }
+    // Both wheels start on the shown month, so flipping mode lands where the user is.
+    val hijri = remember(shown) { shown.inSystem(CalendarSystem.HIJRI) }
+    val gregorian = remember(shown) { shown.inSystem(CalendarSystem.MASEHI) }
+    var hijriYear by remember { mutableIntStateOf(hijri.year) }
+    var hijriMonth by remember { mutableIntStateOf(hijri.month) }
+    var gregorianYear by remember { mutableIntStateOf(gregorian.year) }
+    var gregorianMonth by remember { mutableIntStateOf(gregorian.month) }
+    val picked = if (masehi) MonthRef(CalendarSystem.MASEHI, gregorianYear, gregorianMonth)
+    else MonthRef(CalendarSystem.HIJRI, hijriYear, hijriMonth)
 
+    val hijriYears = MonthGrid.years(CalendarSystem.HIJRI)
+    val gregorianYears = MonthGrid.years(CalendarSystem.MASEHI)
     val hijriMonths = (0 until 12).map { stringResource(hijriMonthNameRes(it)) }
-    val gregorianMonths = remember { gregorianMonthNames() }
-    val hijriYears = remember { (MIN_HIJRI_YEAR..MAX_HIJRI_YEAR).map { "$it H" } }
-    val gregorianYears = remember { (MIN_GREGORIAN_YEAR..MAX_GREGORIAN_YEAR).map { it.toString() } }
+    val gregorianMonths = remember { (0 until 12).map(MonthGrid::masehiMonthName) }
+    val hijriYearLabels = remember { hijriYears.map { "$it H" } }
+    val gregorianYearLabels = remember { gregorianYears.map { it.toString() } }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = {
-                if (masehi) {
-                    val (y, m) = hijriOf(gregorianYear, gregorianMonth)
-                    onPick(y, m)
-                } else {
-                    onPick(hijriYear, hijriMonth)
-                }
-            }) { Text(stringResource(R.string.calendar_pick_show)) }
+            TextButton(onClick = { onPick(picked) }) {
+                Text(stringResource(R.string.calendar_pick_show))
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
@@ -750,25 +773,7 @@ private fun MonthYearPickerDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    ModeTab(
-                        label = stringResource(R.string.calendar_detail_hijri),
-                        selected = !masehi,
-                        modifier = Modifier.weight(1f),
-                    ) { masehi = false }
-                    ModeTab(
-                        label = stringResource(R.string.calendar_detail_gregorian),
-                        selected = masehi,
-                        modifier = Modifier.weight(1f),
-                    ) { masehi = true }
-                }
+                CalendarSystemTabs(picked.system) { masehi = it == CalendarSystem.MASEHI }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (masehi) {
@@ -779,9 +784,9 @@ private fun MonthYearPickerDialog(
                             modifier = Modifier.weight(1.4f),
                         )
                         Wheel(
-                            items = gregorianYears,
-                            selectedIndex = gregorianYear - MIN_GREGORIAN_YEAR,
-                            onSelect = { gregorianYear = MIN_GREGORIAN_YEAR + it },
+                            items = gregorianYearLabels,
+                            selectedIndex = gregorianYear - gregorianYears.first,
+                            onSelect = { gregorianYear = gregorianYears.first + it },
                             modifier = Modifier.weight(1f),
                         )
                     } else {
@@ -792,22 +797,18 @@ private fun MonthYearPickerDialog(
                             modifier = Modifier.weight(1.4f),
                         )
                         Wheel(
-                            items = hijriYears,
-                            selectedIndex = hijriYear - MIN_HIJRI_YEAR,
-                            onSelect = { hijriYear = MIN_HIJRI_YEAR + it },
+                            items = hijriYearLabels,
+                            selectedIndex = hijriYear - hijriYears.first,
+                            onSelect = { hijriYear = hijriYears.first + it },
                             modifier = Modifier.weight(1f),
                         )
                     }
                 }
 
                 // The other calendar's reading of the same choice, so the jump holds no surprise.
-                val preview = if (masehi) {
-                    val (y, m) = hijriOf(gregorianYear, gregorianMonth)
-                    "${stringResource(hijriMonthNameRes(m))} $y H"
-                } else {
-                    val (y, m) = gregorianOf(hijriYear, hijriMonth)
-                    "${gregorianMonths[m]} $y"
-                }
+                val preview = MonthGrid.title(
+                    LocalContext.current, picked.inSystem(picked.system.other)
+                )
                 Text(
                     preview,
                     modifier = Modifier.fillMaxWidth(),
@@ -818,6 +819,30 @@ private fun MonthYearPickerDialog(
             }
         },
     )
+}
+
+/** Hijri on one side, Gregorian on the other. */
+@Composable
+internal fun CalendarSystemTabs(selected: CalendarSystem, onSelect: (CalendarSystem) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        CalendarSystem.entries.forEach { system ->
+            ModeTab(
+                label = stringResource(
+                    if (system == CalendarSystem.HIJRI) R.string.calendar_detail_hijri
+                    else R.string.calendar_detail_gregorian
+                ),
+                selected = system == selected,
+                modifier = Modifier.weight(1f),
+            ) { if (system != selected) onSelect(system) }
+        }
+    }
 }
 
 @Composable
@@ -907,129 +932,10 @@ private fun Wheel(
     }
 }
 
-/** The Gregorian month the middle of a Hijri month falls in — the two never line up on the 1st. */
-private fun gregorianOf(hijriYear: Int, hijriMonth: Int): Pair<Int, Int> {
-    val hijri = IslamicCalendar().apply {
-        umalqura()
-        set(Calendar.YEAR, hijriYear)
-        set(Calendar.MONTH, hijriMonth)
-        set(Calendar.DAY_OF_MONTH, 15)
-    }
-    val gregorian = Calendar.getInstance().apply { timeInMillis = hijri.timeInMillis }
-    return gregorian.get(Calendar.YEAR) to gregorian.get(Calendar.MONTH)
-}
-
-private fun hijriOf(gregorianYear: Int, gregorianMonth: Int): Pair<Int, Int> {
-    val gregorian = Calendar.getInstance().apply {
-        set(gregorianYear, gregorianMonth, 15, 12, 0)
-    }
-    val hijri = IslamicCalendar().apply {
-        umalqura()
-        timeInMillis = gregorian.timeInMillis
-    }
-    return hijri.get(Calendar.YEAR) to hijri.get(Calendar.MONTH)
-}
-
-private fun gregorianMonthNames(): List<String> {
-    val format = SimpleDateFormat("LLLL", Locale.getDefault())
-    val cursor = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }
-    return (0 until 12).map { month ->
-        cursor.set(Calendar.MONTH, month)
-        format.format(cursor.time)
-    }
-}
-
-/** Amber, fixed: the scheme's primary is the emerald that already marks holidays and today. */
-private val EventColor = Color(0xFFD9822B)
+/** The add button's accent: the default event group's own colour. */
+private val EventColor = Color(EventGroup.DEFAULT.color)
 
 private val WHEEL_ITEM_HEIGHT = 44.dp
 private const val WHEEL_VISIBLE = 5
 
-// ICU's Umm al-Qura tables only cover this span; outside it the dates are a fallback guess.
-private const val MIN_HIJRI_YEAR = 1300
-private const val MAX_HIJRI_YEAR = 1600
-
-// The Gregorian window those Hijri years fall inside, trimmed to years anyone would pick.
-private const val MIN_GREGORIAN_YEAR = 1900
-private const val MAX_GREGORIAN_YEAR = 2100
-
-private fun buildMonth(year: Int, month: Int): HijriMonth {
-    // Anchored on the real instant: clear()+set() would drop the era. All three fields are set
-    // before anything is read back, so the calendar resolves them in one go.
-    val calendar = IslamicCalendar().apply {
-        umalqura()
-        set(Calendar.YEAR, year)
-        set(Calendar.MONTH, month)
-        set(Calendar.DAY_OF_MONTH, 1)
-    }
-    val length = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
-
-    // Sunday is column 0, matching the weekday header.
-    val leading = calendar.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY
-    val gregorian = Calendar.getInstance()
-    val monthAbbrev = SimpleDateFormat("MMM", Locale.getDefault())
-
-    val fullDate = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
-    val longDate = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault())
-
-    val days = (1..length).map { day ->
-        val cursor = (calendar.clone() as IslamicCalendar).apply { set(Calendar.DAY_OF_MONTH, day) }
-        gregorian.timeInMillis = cursor.timeInMillis
-        val gregorianDay = gregorian.get(Calendar.DAY_OF_MONTH)
-        DayCell(
-            hijriDay = day,
-            gregorianDay = gregorianDay,
-            gregorianFull = fullDate.format(gregorian.time),
-            gregorianLong = longDate.format(gregorian.time),
-            // Name the Gregorian month only where it changes, so the grid stays readable.
-            gregorianMonthLabel = if (day == 1 || gregorianDay == 1) {
-                monthAbbrev.format(gregorian.time)
-            } else {
-                null
-            },
-            holidayRes = HijriHolidays.of(month, day)?.labelRes,
-        )
-    }
-
-    val firstDay = Date(calendar.timeInMillis)
-    val lastDay = Date(
-        (calendar.clone() as IslamicCalendar)
-            .apply { set(Calendar.DAY_OF_MONTH, length) }.timeInMillis
-    )
-    val format = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
-    return HijriMonth(
-        year = year,
-        month = month,
-        cells = List(leading) { null } + days,
-        gregorianRange = "${format.format(firstDay)} – ${format.format(lastDay)}",
-    )
-}
-
-/** Umm al-Qura is the civil calendar used across most printed Hijri calendars. */
-private fun IslamicCalendar.umalqura() {
-    calculationType = IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
-}
-
-fun hijriMonthNameRes(month: Int): Int = when (month) {
-    0 -> R.string.hijri_month_1
-    1 -> R.string.hijri_month_2
-    2 -> R.string.hijri_month_3
-    3 -> R.string.hijri_month_4
-    4 -> R.string.hijri_month_5
-    5 -> R.string.hijri_month_6
-    6 -> R.string.hijri_month_7
-    7 -> R.string.hijri_month_8
-    8 -> R.string.hijri_month_9
-    9 -> R.string.hijri_month_10
-    10 -> R.string.hijri_month_11
-    else -> R.string.hijri_month_12
-}
-
-/** Sunday-first initials in the user's locale. */
-private fun weekdayInitials(): List<String> {
-    val format = SimpleDateFormat("EEEEE", Locale.getDefault())
-    val cursor = Calendar.getInstance().apply { set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY) }
-    return (0 until 7).map {
-        format.format(cursor.time).also { _ -> cursor.add(Calendar.DAY_OF_YEAR, 1) }
-    }
-}
+fun hijriMonthNameRes(month: Int): Int = HijriDate.monthNameRes(month)

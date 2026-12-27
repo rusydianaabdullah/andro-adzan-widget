@@ -3,6 +3,7 @@ package com.rusydiana.adzantime.data
 import android.content.Context
 import androidx.core.content.edit
 import com.rusydiana.adzantime.R
+import com.rusydiana.adzantime.prayer.CalendarSystem
 
 /** How a placed widget is painted. Each instance on the home screen keeps its own choice. */
 enum class WidgetTheme(val labelRes: Int) {
@@ -24,6 +25,15 @@ enum class WidgetFontSize(val labelRes: Int, val multiplier: Float) {
     DEFAULT(R.string.widget_font_default, 1f),
     LARGE(R.string.widget_font_large, 1.25f),
     HUGE(R.string.widget_font_huge, 1.6f),
+}
+
+/** Whether the month widget lists the month's events, and on which side of the grid. */
+enum class CalendarWidgetStyle(val labelRes: Int) {
+    /** Follows the shape the widget was resized to. */
+    AUTO(R.string.widget_style_auto),
+    GRID(R.string.widget_style_grid),
+    LANDSCAPE(R.string.widget_style_landscape),
+    PORTRAIT(R.string.widget_style_portrait),
 }
 
 /**
@@ -56,10 +66,39 @@ object WidgetSettings {
     fun setShowSyuruq(context: Context, appWidgetId: Int, show: Boolean) =
         prefs(context).edit { putBoolean(key(appWidgetId, "syuruq"), show) }
 
+    /** The month widget only. Until it is switched it follows the calendar tab's choice. */
+    fun calendarSystemOf(context: Context, appWidgetId: Int): CalendarSystem {
+        val stored = prefs(context).getString(key(appWidgetId, "system"), null)
+        return CalendarSystem.entries.firstOrNull { it.name == stored }
+            ?: Settings.get(context).calendarSystem
+    }
+
+    fun setCalendarSystem(context: Context, appWidgetId: Int, system: CalendarSystem) =
+        prefs(context).edit { putString(key(appWidgetId, "system"), system.name) }
+
+    fun calendarStyleOf(context: Context, appWidgetId: Int): CalendarWidgetStyle {
+        val stored = prefs(context).getString(key(appWidgetId, "style"), null)
+        return CalendarWidgetStyle.entries.firstOrNull { it.name == stored }
+            ?: CalendarWidgetStyle.AUTO
+    }
+
+    fun setCalendarStyle(context: Context, appWidgetId: Int, style: CalendarWidgetStyle) =
+        prefs(context).edit { putString(key(appWidgetId, "style"), style.name) }
+
+    /** Months away from the current one; zero keeps the month widget on today. */
+    fun monthOffsetOf(context: Context, appWidgetId: Int): Int =
+        prefs(context).getInt(key(appWidgetId, "month"), 0)
+
+    fun setMonthOffset(context: Context, appWidgetId: Int, offset: Int) =
+        prefs(context).edit { putInt(key(appWidgetId, "month"), offset) }
+
     fun forget(context: Context, appWidgetId: Int) = prefs(context).edit {
         remove(key(appWidgetId, "theme"))
         remove(key(appWidgetId, "font"))
         remove(key(appWidgetId, "syuruq"))
+        remove(key(appWidgetId, "system"))
+        remove(key(appWidgetId, "month"))
+        remove(key(appWidgetId, "style"))
     }
 
     private fun key(appWidgetId: Int, name: String) = "w${appWidgetId}_$name"

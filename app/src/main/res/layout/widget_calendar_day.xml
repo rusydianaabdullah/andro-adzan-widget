@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/day_root"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:gravity="center"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/day"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:includeFontPadding="false"
+        android:maxLines="1" />
+
+    <TextView
+        android:id="@+id/day_other"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:visibility="gone" />
+
+    <!-- Fixed height: a day with dots must not sit higher than its neighbours. -->
+    <LinearLayout
+        android:id="@+id/dots"
+        android:layout_width="wrap_content"
+        android:layout_height="5dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/dot_0"
+            android:layout_width="4dp"
+            android:layout_height="4dp"
+            android:layout_marginStart="1dp"
+            android:layout_marginEnd="1dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/widget_dot"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/dot_1"
+            android:layout_width="4dp"
+            android:layout_height="4dp"
+            android:layout_marginStart="1dp"
+            android:layout_marginEnd="1dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/widget_dot"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/dot_2"
+            android:layout_width="4dp"
+            android:layout_height="4dp"
+            android:layout_marginStart="1dp"
+            android:layout_marginEnd="1dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/widget_dot"
+            android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

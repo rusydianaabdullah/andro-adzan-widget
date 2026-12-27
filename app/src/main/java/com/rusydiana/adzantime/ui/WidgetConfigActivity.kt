@@ -47,10 +47,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rusydiana.adzantime.R
+import com.rusydiana.adzantime.data.CalendarWidgetStyle
 import com.rusydiana.adzantime.data.WidgetFontSize
 import com.rusydiana.adzantime.data.WidgetSettings
 import com.rusydiana.adzantime.data.WidgetTheme
+import com.rusydiana.adzantime.prayer.CalendarSystem
 import com.rusydiana.adzantime.widget.AdzanWidgetProvider
+import com.rusydiana.adzantime.widget.CalendarWidgetProvider
 
 /**
  * Runs when a widget is dropped on the home screen, and again from the app when the user
@@ -97,6 +100,16 @@ private fun WidgetConfigScreen(appWidgetId: Int, onDone: () -> Unit) {
     val context = LocalContext.current
     var theme by remember { mutableStateOf(WidgetSettings.themeOf(context, appWidgetId)) }
     var showSyuruq by remember { mutableStateOf(WidgetSettings.showSyuruq(context, appWidgetId)) }
+    var system by remember {
+        mutableStateOf(WidgetSettings.calendarSystemOf(context, appWidgetId))
+    }
+    var style by remember {
+        mutableStateOf(WidgetSettings.calendarStyleOf(context, appWidgetId))
+    }
+    val isCalendar = remember {
+        AppWidgetManager.getInstance(context)?.getAppWidgetInfo(appWidgetId)
+            ?.provider?.className == CalendarWidgetProvider::class.java.name
+    }
     var fontSize by remember { mutableStateOf(WidgetSettings.fontSizeOf(context, appWidgetId)) }
 
     Scaffold { inner ->
@@ -121,39 +134,28 @@ private fun WidgetConfigScreen(appWidgetId: Int, onDone: () -> Unit) {
 
             OutlinedCard(stringResource(R.string.widget_config_theme)) {
                 WidgetTheme.entries.forEach { option ->
-                    val selected = option == theme
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                else Color.Transparent
-                            )
-                            .clickable {
-                                theme = option
-                                WidgetSettings.setTheme(context, appWidgetId, option)
-                                AdzanWidgetProvider.refreshAll(context)
-                            }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    OptionRow(
+                        label = stringResource(option.labelRes),
+                        selected = option == theme,
+                        leading = { Swatch(option) },
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Swatch(option)
-                            Text(
-                                stringResource(option.labelRes),
-                                Modifier.padding(start = 12.dp),
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            )
-                        }
-                        if (selected) {
-                            Icon(
-                                Icons.Filled.CheckCircle,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
+                        theme = option
+                        WidgetSettings.setTheme(context, appWidgetId, option)
+                        AdzanWidgetProvider.refreshAll(context)
+                    }
+                }
+            }
+
+            if (isCalendar) {
+                OutlinedCard(stringResource(R.string.widget_config_style)) {
+                    CalendarWidgetStyle.entries.forEach { option ->
+                        OptionRow(
+                            label = stringResource(option.labelRes),
+                            selected = option == style,
+                        ) {
+                            style = option
+                            WidgetSettings.setCalendarStyle(context, appWidgetId, option)
+                            AdzanWidgetProvider.refreshAll(context)
                         }
                     }
                 }
@@ -202,14 +204,24 @@ private fun WidgetConfigScreen(appWidgetId: Int, onDone: () -> Unit) {
             }
 
             OutlinedCard(stringResource(R.string.widget_config_content)) {
-                ToggleRow(
-                    title = stringResource(R.string.widget_config_syuruq),
-                    subtitle = stringResource(R.string.widget_config_syuruq_hint),
-                    checked = showSyuruq,
-                ) {
-                    showSyuruq = it
-                    WidgetSettings.setShowSyuruq(context, appWidgetId, it)
-                    AdzanWidgetProvider.refreshAll(context)
+                if (isCalendar) {
+                    CalendarSystemTabs(system) {
+                        system = it
+                        WidgetSettings.setCalendarSystem(context, appWidgetId, it)
+                        // The offset counts months of the calendar just left.
+                        WidgetSettings.setMonthOffset(context, appWidgetId, 0)
+                        AdzanWidgetProvider.refreshAll(context)
+                    }
+                } else {
+                    ToggleRow(
+                        title = stringResource(R.string.widget_config_syuruq),
+                        subtitle = stringResource(R.string.widget_config_syuruq_hint),
+                        checked = showSyuruq,
+                    ) {
+                        showSyuruq = it
+                        WidgetSettings.setShowSyuruq(context, appWidgetId, it)
+                        AdzanWidgetProvider.refreshAll(context)
+                    }
                 }
             }
 
@@ -224,6 +236,43 @@ private fun WidgetConfigScreen(appWidgetId: Int, onDone: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                 )
             }
+        }
+    }
+}
+
+/** One choice in a list, ticked when it is the current one. */
+@Composable
+private fun OptionRow(
+    label: String,
+    selected: Boolean,
+    leading: (@Composable () -> Unit)? = null,
+    onSelect: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                else Color.Transparent
+            )
+            .clickable(onClick = onSelect)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        leading?.invoke()
+        Text(
+            label,
+            Modifier.weight(1f).padding(start = if (leading != null) 12.dp else 0.dp),
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+        )
+        if (selected) {
+            Icon(
+                Icons.Filled.CheckCircle,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }

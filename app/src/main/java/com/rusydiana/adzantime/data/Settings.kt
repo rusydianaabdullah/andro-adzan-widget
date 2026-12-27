@@ -3,6 +3,7 @@ package com.rusydiana.adzantime.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.rusydiana.adzantime.prayer.CalendarSystem
 import com.rusydiana.adzantime.prayer.CalculationParams
 import com.rusydiana.adzantime.prayer.Madhab
 import com.rusydiana.adzantime.prayer.Method
@@ -160,15 +161,24 @@ class Settings private constructor(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(KEY_24H, true)
         set(v) = prefs.edit { putBoolean(KEY_24H, v) }
 
-    /** Marks the Islamic holidays on the Hijri calendar and lists them under the month. */
-    var showHijriHolidays: Boolean
+    /**
+     * The old toggle for the Islamic holidays, now a group in [CalendarEvents]. Only read, so
+     * someone who had switched them off before the update still has them off after it.
+     */
+    val showHijriHolidays: Boolean
         get() = prefs.getBoolean(KEY_HIJRI_HOLIDAYS, true)
-        set(v) = prefs.edit { putBoolean(KEY_HIJRI_HOLIDAYS, v) }
 
     /** Sends a reminder before Maghrib on the eve of each Islamic holiday. */
     var notifyHijriHolidays: Boolean
         get() = prefs.getBoolean(KEY_HIJRI_HOLIDAY_NOTIF, true)
         set(v) = prefs.edit { putBoolean(KEY_HIJRI_HOLIDAY_NOTIF, v) }
+
+    /** Which calendar the month grid is drawn in; the other becomes the small print. */
+    var calendarSystem: CalendarSystem
+        get() = CalendarSystem.entries.firstOrNull {
+            it.name == prefs.getString(KEY_CALENDAR_SYSTEM, null)
+        } ?: CalendarSystem.HIJRI
+        set(v) = prefs.edit { putString(KEY_CALENDAR_SYSTEM, v.name) }
 
     companion object {
         private const val FILE = "adzan_settings"
@@ -193,6 +203,7 @@ class Settings private constructor(private val prefs: SharedPreferences) {
         private const val KEY_JUMUAH_TIME = "jumuah_time"
         private const val KEY_LANGUAGE = "language"
         private const val KEY_24H = "use_24h"
+        private const val KEY_CALENDAR_SYSTEM = "calendar_system"
         private const val KEY_HIJRI_HOLIDAYS = "hijri_holidays"
         private const val KEY_HIJRI_HOLIDAY_NOTIF = "hijri_holiday_notif"
 

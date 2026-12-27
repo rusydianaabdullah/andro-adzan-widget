@@ -11,6 +11,9 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import androidx.core.app.ServiceCompat
 import android.content.pm.ServiceInfo
 import com.rusydiana.adzantime.R
@@ -56,11 +59,7 @@ class AdzanService : Service() {
             prayer != null -> getString(R.string.notif_title_adzan, getString(prayer.labelRes))
             else -> getString(R.string.app_name)
         }
-        val stopIntent = PendingIntent.getService(
-            this, 0,
-            Intent(this, AdzanService::class.java).apply { action = ACTION_STOP },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val stopIntent = stopPendingIntent(this)
         val notification = NotificationCompat.Builder(this, AdzanNotifier.CHANNEL_PLAYBACK)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(label)
@@ -82,24 +81,30 @@ class AdzanService : Service() {
     private fun play(uri: Uri) {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "adzantime:playback")
-            .also { it.acquire(15 * 60 * 1000L) }
+            .also { it.acquire(WAKE_LOCK_TIMEOUT_MS) }
 
-        player = MediaPlayer().apply {
-            setAudioAttributes(
+        // Assigned before it is configured: prepare() throws on a custom sound the user has
+        // since deleted, and an unreferenced MediaPlayer is one onDestroy cannot release.
+        val mediaPlayer = MediaPlayer()
+        player = mediaPlayer
+        val started = runCatching {
+            mediaPlayer.setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
             )
-            setDataSource(this@AdzanService, uri)
-            setOnCompletionListener { stopSelf() }
-            setOnErrorListener { _, _, _ -> stopSelf(); true }
-            prepare()
-            start()
-        }
+            mediaPlayer.setDataSource(this@AdzanService, uri)
+            mediaPlayer.setOnCompletionListener { stopSelf() }
+            mediaPlayer.setOnErrorListener { _, _, _ -> stopSelf(); true }
+            mediaPlayer.prepare()
+            mediaPlayer.start()
+        }.isSuccess
+        if (started) playingState.value = true else stopSelf()
     }
 
     override fun onDestroy() {
+        playingState.value = false
         player?.runCatching { stop() }
         player?.release()
         player = null
@@ -109,10 +114,37 @@ class AdzanService : Service() {
     }
 
     companion object {
+        /**
+         * A safety net for a service killed without [onDestroy], not a budget: the longest
+         * bundled adzan runs under five minutes, and a partial wake lock left holding the CPU
+         * for a quarter of an hour is the app's single largest avoidable battery cost.
+         */
+        private const val WAKE_LOCK_TIMEOUT_MS = 6 * 60 * 1000L
+
         private const val ACTION_STOP = "com.rusydiana.adzantime.STOP_PLAYBACK"
         private const val EXTRA_PRAYER = "prayer"
         private const val EXTRA_JUMUAH = "jumuah"
         private const val EXTRA_SOUND = "sound"
+
+        private val playingState = MutableStateFlow(false)
+
+        /**
+         * True while an adzan is actually sounding. [com.rusydiana.adzantime.ui.AdzanAlarmActivity]
+         * watches it so the alarm face can close itself instead of holding the screen awake
+         * until someone comes back to the phone.
+         */
+        val playing: StateFlow<Boolean> = playingState.asStateFlow()
+
+        /**
+         * Silences the adzan from wherever a notification can reach: the Stop action, and the
+         * swipe that dismisses the alert. Safe when nothing is playing — the service simply
+         * starts, finds [ACTION_STOP] and stops again.
+         */
+        fun stopPendingIntent(context: Context): PendingIntent = PendingIntent.getService(
+            context, 0,
+            Intent(context, AdzanService::class.java).apply { action = ACTION_STOP },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
         /**
          * Where a choice actually plays from: a bundled raw resource, or the user's own file.
