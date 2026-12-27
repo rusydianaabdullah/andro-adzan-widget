@@ -5,21 +5,27 @@ and signing side.
 
 ```
 deploy/
-  listing/en-US.md                     app name, short + full description, console answers
+  listing/en-US.md                     app name, descriptions, what's new, console answers
   listing/id-ID.md                     the same, in Bahasa Indonesia
   graphics/icon-512.png                512×512 app icon
   graphics/feature-graphic-1024x500.png
-  screenshots/phone/                   6 × 1080×2160
-  screenshots/tablet-7/                6 × 1200×1920
-  screenshots/tablet-10/               6 × 1600×2560
+  screenshots/phone/                   7 × 1080×2160
+  screenshots/tablet-7/                7 × 1200×1920
+  screenshots/tablet-10/               7 × 1600×2560
   capture.sh                           regenerates the screenshots from an emulator
 ```
 
 ## Screenshots
 
-Play wants 2–8 per form factor; six are here, each showing a different part of the app: prayer
-times, calculation settings, per-prayer sounds, the qibla compass, the Hijri calendar, and the
-about/permissions screen. Upload them in that order — the first two are what most people see.
+Play wants 2–8 per form factor; seven are here, each showing a different part of the app: prayer
+times, the month widget, the calendar, event groups, calculation and widget settings, the qibla
+compass, and the about screen. Upload them in that order — the first two are what most people
+see.
+
+The 1.14 set was rendered from the app's own code in Robolectric rather than on an emulator,
+with the date fixed to 4 March 2027; the status bar was added afterwards. `06-qibla.png` is
+still the older emulator shot. `02-month-widget.png` places real widget renders on a plain
+background.
 
 Phone shots are 1080×2160, exactly 2:1. The emulator's native 1080×2424 is 2.24:1, which is
 past the ratio Play accepts for phone screenshots, so `capture.sh` resizes the display first.
@@ -48,5 +54,6 @@ transparency and no pre-applied mask.
 
 - **Privacy policy URL** — required for the listing, and required again in Data Safety. The
   honest version is short: the app collects nothing and has no internet permission.
-- Anything you want beyond the six screenshots per size (a widget-on-home-screen shot is the
-  obvious addition, and has to be taken manually — placing a widget can't be scripted).
+- Anything you want beyond the seven screenshots per size, such as the widgets on a real home
+  screen. `capture.sh` cannot take that one, or `02-month-widget.png`: placing a widget can't be
+  scripted.

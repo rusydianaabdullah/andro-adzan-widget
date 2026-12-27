@@ -51,7 +51,7 @@ scroll_to() {
 }
 
 capture_set() {
-    local dir="$OUT/$1" w=$2 h=$3 d=$4 s2=$5 s3=$6
+    local dir="$OUT/$1" w=$2 h=$3 d=$4 calc=$5 groups=$6
     CUR_W=$w CUR_H=$h
     mkdir -p "$dir"
     adb shell wm size "${w}x${h}" >/dev/null
@@ -67,11 +67,12 @@ capture_set() {
     local tabs_y=$((h - d * 70 / 160)) x1=$((w * 16 / 100)) x2=$((w * 39 / 100)) x3=$((w * 61 / 100)) x4=$((w * 84 / 100))
 
     scroll_to 0; shoot "$dir/01-times.png"
-    scroll_to "$s2"; shoot "$dir/02-calculation.png"
-    scroll_to "$s3"; shoot "$dir/03-notifications.png"
-    adb shell input tap $x2 $tabs_y; shoot "$dir/04-qibla.png"
-    adb shell input tap $x3 $tabs_y; shoot "$dir/05-calendar.png"
-    adb shell input tap $x4 $tabs_y; shoot "$dir/06-about.png"
+    scroll_to "$calc"; shoot "$dir/05-calculation.png"
+    # 02-month-widget.png is not taken here: a widget can't be placed from a script.
+    adb shell input tap $x3 $tabs_y; shoot "$dir/03-calendar.png"
+    scroll_to "$groups"; shoot "$dir/04-event-groups.png"
+    adb shell input tap $x2 $tabs_y; shoot "$dir/06-qibla.png"
+    adb shell input tap $x4 $tabs_y; shoot "$dir/07-about.png"
     adb shell input tap $x1 $tabs_y >/dev/null
 
     echo "==> $dir  (${w}x${h} @ ${d}dpi)"

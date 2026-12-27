@@ -8,9 +8,9 @@ in the APK.
 
 <p>
   <img src="deploy/screenshots/phone/01-times.png" width="200">
-  <img src="deploy/screenshots/phone/02-calculation.png" width="200">
-  <img src="deploy/screenshots/phone/03-notifications.png" width="200">
-  <img src="deploy/screenshots/phone/04-qibla.png" width="200">
+  <img src="deploy/screenshots/phone/02-month-widget.png" width="200">
+  <img src="deploy/screenshots/phone/03-calendar.png" width="200">
+  <img src="deploy/screenshots/phone/04-event-groups.png" width="200">
 </p>
 
 ## Why I made this

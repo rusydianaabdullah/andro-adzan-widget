@@ -6,30 +6,36 @@ a second language in the Play Console under Store presence → Main store listin
 ## App name (30 chars max)
 
 ```
-Adzan Widget: Waktu Salat
+Adzan & Calendar Widget
 ```
 
 ## Short description (80 chars max)
 
 ```
-Jadwal salat offline, notifikasi adzan, dan widget layar utama. Tanpa internet.
+Jadwal salat & adzan offline, plus widget kalender Hijriah dan Masehi.
 ```
 
-(78 characters.)
+(70 characters.)
 
 ## Full description (4000 chars max)
 
 ```
-Adzan Widget menghitung waktu salat langsung di ponsel Anda dan mengumandangkan adzan saat
-waktunya tiba — tanpa akun, tanpa iklan, dan tanpa koneksi internet sama sekali.
+Adzan & Calendar Widget menghitung waktu salat langsung di ponsel Anda, mengumandangkan adzan
+saat waktunya tiba, dan menampilkan kalender sebulan di layar utama — tanpa akun, tanpa iklan, dan tanpa koneksi internet sama sekali.
 
 Aplikasi ini sama sekali tidak meminta izin INTERNET. Koordinat Anda tidak pernah keluar dari
 perangkat, karena memang tidak ada tujuan pengirimannya. Waktu salat dihitung secara lokal
 dengan algoritma posisi matahari standar, dan seluruh rekaman adzan sudah tersimpan di dalam
 aplikasi.
 
-<b>Widget layar utama</b>
-Pil gelap berisi jam, tanggal Hijriah dan Masehi, nama kota, serta keenam waktu salat, dengan
+<b>Widget kalender bulanan</b>
+Tanggal hari ini tampil besar, lengkap dengan kalender sebulan dan tombol untuk berpindah bulan.
+Pilih Hijriah atau Masehi; tanggal pasangannya ikut tampil bila ruangnya cukup. Bisa sekecil
+2×2, atau lebih besar agar daftar acara bulan itu muncul di samping atau di bawah kalender.
+Ukuran teks mengikuti ukuran widget.
+
+<b>Widget jadwal salat</b>
+Berbentuk pil atau kotak, berisi jam, tanggal Hijriah dan Masehi, nama kota, serta keenam waktu salat, dengan
 periode yang sedang berjalan disorot. Ukurannya bebas diubah — tata letak yang lebih ringkas
 muncul otomatis saat widget dipersempit. Jamnya memperbarui diri sendiri tanpa alarm, jadi
 tidak memakan baterai.
@@ -48,9 +54,17 @@ waktu khutbah tersendiri.
 Arah kiblat dari posisi Anda, langsung dari sensor ponsel. Bila ponsel tidak punya sensor
 kompas, arahnya tetap ditampilkan dalam derajat.
 
-<b>Kalender Hijriah</b>
-Tampilan satu bulan yang menyandingkan tanggal Hijriah dan Masehi, dengan penyesuaian bila
-rukyat setempat Anda maju atau mundur sehari.
+<b>Kalender Hijriah dan Masehi</b>
+Tampilan bulan bisa diganti antara Hijriah dan Masehi, dengan penyesuaian bila rukyat setempat
+Anda maju atau mundur sehari. Hari besar Islam ditandai, dengan pengingat opsional pada malam
+sebelumnya.
+
+<b>Acara Anda, berwarna</b>
+Kelompokkan acara dengan warna masing-masing, lalu tampilkan atau sembunyikan kapan saja. Hari
+libur nasional Indonesia sudah tersedia. Impor dan ekspor berkas kalender (iCalendar .ics, CSV,
+atau JSON) untuk mencadangkan atau membagikan acara. Untuk memperbarui hari libur, unduhan
+dibuka di peramban, lalu berkasnya Anda buka di aplikasi, jadi izin internet tetap tidak
+diperlukan.
 
 <b>Metode hitung yang Anda atur</b>
 - Metode: Kemenag (Indonesia), Muslim World League, ISNA, Egyptian General Authority,
@@ -71,4 +85,15 @@ Indonesia dan Inggris, mengikuti pengaturan sistem atau dipilih di dalam aplikas
 - Notifikasi: untuk menampilkan notifikasi waktu salat.
 - Mikrofon: hanya bila Anda merekam adzan sendiri.
 - Pemutaran audio di latar belakang: untuk memutar adzan saat waktunya tiba.
+```
+
+## What's new in 1.14 (500 chars max)
+
+```
+- Nama baru: Adzan & Calendar Widget
+- Widget kalender bulanan baru, mulai 2×2, dengan tombol pindah bulan dan daftar acara
+- Kalender bisa diganti antara Hijriah dan Masehi
+- Grup acara berwarna, termasuk hari libur nasional Indonesia
+- Impor dan ekspor acara (.ics, CSV, JSON)
+- Membuka atau menutup notifikasi kini menghentikan adzan
 ```

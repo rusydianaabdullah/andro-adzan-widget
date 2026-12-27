@@ -3,16 +3,16 @@
 ## App name (30 chars max)
 
 ```
-Adzan Widget: Prayer Times
+Adzan & Calendar Widget
 ```
 
 ## Short description (80 chars max)
 
 ```
-Offline prayer times, adzan notifications and a home-screen widget. No internet.
+Offline prayer times and adzan, plus a Hijri and Gregorian month widget.
 ```
 
-(79 characters.)
+(72 characters.)
 
 ## Full description (4000 chars max)
 
@@ -21,15 +21,21 @@ and simple lists. The version below uses plain paragraphs and bullet-style dashe
 survive every renderer.
 
 ```
-Adzan Widget computes the five daily prayer times on your phone and calls the adzan when each
-one arrives — with no account, no ads, and no internet connection at any point.
+Adzan & Calendar Widget computes the five daily prayer times on your phone, calls the adzan
+when each one arrives, and keeps the month on your home screen — with no account, no ads, and no internet connection at any point.
 
 The app does not request the INTERNET permission at all. Your coordinates never leave the
 device, because there is nowhere for them to go. Prayer times come from the standard
 solar-position algorithm running locally, and every adzan recording is bundled inside the app.
 
-<b>Home-screen widget</b>
-A dark pill showing the clock, the Hijri and Gregorian date, your city and all six times, with
+<b>Month calendar widget</b>
+Today's date large, the whole month around it, and buttons to move between months. Choose Hijri
+or Gregorian; the other date shows alongside when there is room. Make it as small as 2×2, or
+larger to list the month's events beside or below the grid. Text grows to fill the size you give
+it.
+
+<b>Prayer times widget</b>
+A pill or a square showing the clock, the Hijri and Gregorian date, your city and all six times, with
 the current period highlighted. Resize it freely — a narrower layout takes over automatically
 when you shrink it. The clock updates itself without alarms, so it costs no battery.
 
@@ -47,9 +53,16 @@ time.
 The bearing to the Kaaba from wherever you are, straight from the phone's sensors. Without a
 compass sensor it degrades gracefully to a plain bearing in degrees.
 
-<b>Hijri calendar</b>
-A month view pairing Hijri and Gregorian dates, with an adjustment if your local sighting runs
-a day ahead or behind.
+<b>Hijri and Gregorian calendar</b>
+Switch the month view between Hijri and Gregorian, with an adjustment if your local sighting
+runs a day ahead or behind. Islamic holidays are marked, with an optional reminder the evening
+before.
+
+<b>Your events, in colour</b>
+Sort events into groups, each with its own colour, and show or hide a group at any time.
+Indonesian public holidays are included. Import and export calendar files (iCalendar .ics, CSV
+or JSON) to back up or share your events. To update the holidays, the app opens the download in
+your browser; you then open the file in the app, so it still needs no internet permission.
 
 <b>Calculation you control</b>
 - Methods: Kemenag (Indonesia), Muslim World League, ISNA, Egyptian General Authority,
@@ -71,6 +84,17 @@ English and Bahasa Indonesia, following your system setting or chosen inside the
 - Notifications: to show the prayer notification.
 - Microphone: only if you choose to record your own adzan.
 - Audio playback in the background: to play the adzan when its time arrives.
+```
+
+## What's new in 1.14 (500 chars max)
+
+```
+- New name: Adzan & Calendar Widget
+- New month calendar widget, from 2×2, with buttons to change month and a list of events
+- Switch the calendar between Hijri and Gregorian
+- Coloured event groups, with Indonesian public holidays included
+- Import and export events (.ics, CSV, JSON)
+- Opening or dismissing the notification now stops the adzan
 ```
 
 ## Notes for the Play Console form
